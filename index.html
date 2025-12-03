@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ક્યુરી - વ્યક્તિગત AI સહાયક</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #3b82f6; /* Blue 500 */
+            --primary-dark: #2563eb; /* Blue 600 */
+            --bg-color: #f3f4f6; /* Gray 100 */
+            --card-color: #ffffff;
+            --text-color: #1f2937; /* Gray 800 */
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        #assistant-container {
+            max-width: 800px;
+            width: 100%;
+            background-color: var(--card-color);
+            border-radius: 1.5rem;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 1, 0, 0.04);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #chat-window {
+            height: 70vh;
+            overflow-y: auto;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            background-color: #f9fafb;
+            scroll-behavior: smooth;
+        }
+
+        .message {
+            display: flex;
+            max-width: 85%;
+        }
+
+        .user-message {
+            align-self: flex-end;
+            justify-content: flex-end;
+        }
+
+        .assistant-message {
+            align-self: flex-start;
+            justify-content: flex-start;
+        }
+
+        .message-content {
+            padding: 0.75rem 1rem;
+            border-radius: 1rem;
+            line-height: 1.5;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+        }
+
+        .user-message .message-content {
+            background-color: var(--primary-color);
+            color: white;
+            border-bottom-right-radius: 0.25rem;
+        }
+
+        .assistant-message .message-content {
+            background-color: white;
+            border: 1px solid #e5e7eb;
+            color: var(--text-color);
+            border-bottom-left-radius: 0.25rem;
+        }
+
+        .citation-container {
+            margin-top: 0.75rem;
+            padding-top: 0.5rem;
+            border-top: 1px solid #eff6ff;
+        }
+
+        .citation-link {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--primary-dark);
+            text-decoration: none;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #input-area {
+            display: flex;
+            padding: 1rem;
+            border-top: 1px solid #e5e7eb;
+            background-color: var(--card-color);
+        }
+
+        #prompt-input {
+            flex-grow: 1;
+            padding: 0.75rem 1rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.75rem;
+            outline: none;
+            transition: border-color 0.2s;
+            resize: none;
+            overflow-y: hidden; /* Hide scrollbar initially */
+        }
+
+        #prompt-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+        }
+
+        #send-button {
+            margin-left: 0.75rem;
+            background-color: var(--primary-color);
+            color: white;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+        }
+
+        #send-button:hover:not(:disabled) {
+            background-color: var(--primary-dark);
+        }
+
+        #send-button:disabled {
+            background-color: #93c5fd; /* Blue 300 */
+            cursor: not-allowed;
+        }
+
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-top: 4px solid white;
+            border-radius: 50%;
+            width: 1.5rem;
+            height: 1.5rem;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .system-message {
+            text-align: center;
+            font-size: 0.875rem;
+            color: #6b7280;
+            padding: 0.5rem 0;
+            user-select: none;
+        }
+
+        .user-id-display {
+            font-size: 0.75rem;
+            color: #4b5563;
+            padding: 0.5rem 1rem;
+            border-top: 1px solid #e5e7eb;
+            background-color: #f3f4f6;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+
+<div id="assistant-container">
+    <header class="p-4 bg-white border-b border-gray-200">
+        <h1 class="text-2xl font-bold text-gray-800">ક્યુરી - તમારો સહાયક</h1>
+        <p class="text-sm text-gray-500">મને કંઈપણ પૂછો. હું અદ્યતન માહિતી માટે Google Search નો ઉપયોગ કરી શકું છું.</p>
+    </header>
+
+    <div id="chat-window">
+        <!-- Messages will be rendered here -->
+    </div>
+
+    <div id="input-area">
+        <textarea
+            id="prompt-input"
+            placeholder="તમારો સંદેશ અહીં ટાઇપ કરો..."
+            rows="1"
+            max-rows="5"
+            oninput="autoExpand(this)"
+            class="text-base"
+        ></textarea>
+        <button id="send-button">
+            <svg id="send-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="22" y1="2" x2="11" y2="13"></line>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+            </svg>
+            <div id="loading-spinner" class="loading-spinner hidden"></div>
+        </button>
+    </div>
+    <div id="user-id-display" class="user-id-display">
+        <!-- User ID will be shown here -->
+    </div>
+</div>
+
+<script type="module">
+    // Firebase Imports
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, collection, addDoc, query, onSnapshot, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // --- Global State and Constants ---
+    const chatWindow = document.getElementById('chat-window');
+    const promptInput = document.getElementById('prompt-input');
+    const sendButton = document.getElementById('send-button');
+    const loadingSpinner = document.getElementById('loading-spinner');
+    const sendIcon = document.getElementById('send-icon');
+    const userIdDisplay = document.getElementById('user-id-display');
+    
+    // API key for Gemini API (left empty, provided by the environment)
+    const apiKey = "";
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+
+    let db;
+    let auth;
+    let currentUserId = null;
+    let messagesCollectionRef = null;
+    
+    // Set Firestore log level for debugging
+    setLogLevel('error'); // Changed to 'error' to prevent excessive console output
+
+    // --- Firebase Initialization and Auth ---
+
+    /**
+     * Initializes Firebase app and performs authentication.
+     * Firebase એપ્લિકેશન શરૂ કરે છે અને ઓથેન્ટિકેશન કરે છે.
+     */
+    async function initFirebaseAndAuth() {
+        try {
+            // Access global variables provided by the environment
+            const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+            const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+            const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+            if (!firebaseConfig) {
+                console.error("Firebase configuration not available.");
+                renderSystemMessage('Firebase સેટઅપમાં ભૂલ (Error in Firebase setup). ચેટ હિસ્ટ્રી સાચવવામાં આવશે નહીં. (Chat history will not be saved.)');
+                return;
+            }
+
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Authentication logic: Use custom token if available, otherwise sign in anonymously.
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+
+            // Set up listener to handle auth state changes
+            onAuthStateChanged(auth, (user) => {
+                if (user) {
+                    currentUserId = user.uid;
+                    // Display User ID clearly as requested for owner verification
+                    userIdDisplay.innerHTML = `**યુઝર ID (User ID):** ${currentUserId}`;
+                    
+                    // Define the private collection path for the user
+                    messagesCollectionRef = collection(db, `artifacts/${appId}/users/${currentUserId}/chat_history`);
+                    
+                    // Start listening to the chat history
+                    loadChatHistory();
+                    renderSystemMessage('સહાયક ક્યુરી શરૂ થઈ ગયું છે. વાતચીત હવે સુરક્ષિત રીતે સચવાશે. (Assistant Kyuri started. Conversation will now be saved securely.)');
+                } else {
+                    currentUserId = null;
+                    messagesCollectionRef = null;
+                    userIdDisplay.innerHTML = `**યુઝર ID (User ID):** લોડ થઈ રહ્યું છે... (Loading...)`;
+                    renderSystemMessage('ઑથેન્ટિકેશન ભૂલ. વાતચીતનો ઇતિહાસ સચવાશે નહીં. (Authentication error. Chat history will not be saved.)');
+                }
+            });
+
+        } catch (error) {
+            console.error("Firebase Initialization Error:", error);
+            renderSystemMessage(`Firebase શરૂ કરવામાં ભૂલ: ${error.message} (Error initializing Firebase)`);
+        }
+    }
+
+    /**
+     * Loads the chat history from Firestore using an onSnapshot listener.
+     * onSnapshot લિસનરનો ઉપયોગ કરીને ફાયરસ્ટોરમાંથી ચેટ હિસ્ટ્રી લોડ કરે છે.
+     */
+    function loadChatHistory() {
+        if (!messagesCollectionRef) {
+            console.warn("Firestore collection reference not set. Cannot load history.");
+            return;
+        }
+
+        // Query to get all messages
+        const q = query(messagesCollectionRef); 
+        
+        // Listen for real-time updates
+        onSnapshot(q, (snapshot) => {
+            // Clear the chat window first
+            chatWindow.innerHTML = ''; 
+
+            const messages = [];
+            snapshot.forEach(doc => {
+                messages.push(doc.data());
+            });
+
+            // Sort locally by timestamp (avoids complex index requirements)
+            messages.sort((a, b) => a.timestamp - b.timestamp);
+
+            messages.forEach(msg => {
+                // Render only user and assistant messages
+                if (msg.role === 'user' || msg.role === 'assistant') {
+                    renderMessage(msg.text, msg.role, msg.sources || []);
+                }
+            });
+            
+            // Re-render the initial system message if the chat is empty after loading
+            if (messages.length === 0) {
+                 renderSystemMessage('સહાયક ક્યુરી શરૂ થઈ ગયું છે. હવે તમે ચેટિંગ શરૂ કરી શકો છો. (Assistant Kyuri started. You can start chatting now.)');
+            }
+        }, (error) => {
+            console.error("Error loading chat history:", error);
+            renderSystemMessage(`ચેટ હિસ્ટ્રી લોડ કરવામાં ભૂલ: ${error.message} (Error loading chat history)`);
+        });
+    }
+    
+    /**
+     * Renders a system message outside of the regular chat flow.
+     * નિયમિત ચેટ પ્રવાહની બહાર સિસ્ટમ સંદેશ રેન્ડર કરે છે.
+     * @param {string} text - The system message text.
+     */
+    function renderSystemMessage(text) {
+        const existing = chatWindow.querySelector('.system-message');
+        if (existing) {
+            existing.textContent = text;
+        } else {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'system-message';
+            messageDiv.textContent = text;
+            chatWindow.prepend(messageDiv);
+        }
+    }
+    
+    /**
+     * Saves a message to Firestore.
+     * ફાયરસ્ટોરમાં સંદેશ સાચવે છે.
+     * @param {string} text - The message text.
+     * @param {string} role - 'user' or 'assistant'.
+     * @param {Array<{uri: string, title: string}>} sources - Array of source objects.
+     */
+    async function saveMessage(text, role, sources = []) {
+        if (!messagesCollectionRef) {
+            console.error("Cannot save message: Firestore collection not ready.");
+            return;
+        }
+        
+        try {
+            await addDoc(messagesCollectionRef, {
+                role: role,
+                text: text,
+                sources: sources,
+                timestamp: Date.now()
+            });
+        } catch (error) {
+            console.error("Error saving message to Firestore:", error);
+            // Non-blocking error message
+            renderSystemMessage(`ભૂલ: સંદેશ સાચવી શકાયો નહીં. ${error.message}`);
+        }
+    }
+
+
+    // --- Core API and Utility Functions ---
+
+    /**
+     * Handles exponential backoff for API calls.
+     * API કોલ્સ માટે એક્સપોનેન્શિયલ બેકઓફ સંભાળે છે.
+     * @param {function} fn - The function to retry (the fetch call).
+     * @param {number} maxRetries - Maximum number of retries.
+     * @returns {Promise<Response>}
+     */
+    async function fetchWithRetry(fn, maxRetries = 3) {
+        for (let i = 0; i < maxRetries; i++) {
+            try {
+                const response = await fn();
+                if (!response.ok && response.status === 429) {
+                    throw new Error('Rate limit exceeded');
+                }
+                return response;
+            } catch (error) {
+                if (i === maxRetries - 1) {
+                    throw error;
+                }
+                // Exponential backoff
+                const delay = Math.pow(2, i) * 1000 + Math.random() * 1000;
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+        }
+    }
+
+    /**
+     * Auto-expands the textarea height based on content.
+     * સામગ્રીના આધારે ટેક્સ્ટરિયાની ઊંચાઈ આપોઆપ વધારે છે.
+     * @param {HTMLTextAreaElement} element - The textarea element.
+     */
+    function autoExpand(element) {
+        element.style.height = 'auto';
+        // Set height to scrollHeight, clamped between min (1 row) and max (5 rows)
+        const minHeight = parseFloat(getComputedStyle(element).lineHeight) * 1 + parseFloat(getComputedStyle(element).paddingTop) * 2;
+        const maxHeight = parseFloat(getComputedStyle(element).lineHeight) * 5 + parseFloat(getComputedStyle(element).paddingTop) * 2;
+        let newHeight = element.scrollHeight;
+
+        if (newHeight > maxHeight) {
+            newHeight = maxHeight;
+            element.style.overflowY = 'auto'; // Show scrollbar if max height is reached
+        } else {
+            element.style.overflowY = 'hidden'; // Hide scrollbar if not needed
+        }
+
+        element.style.height = `${Math.min(maxHeight, Math.max(minHeight, newHeight))}px`;
+    }
+
+    /**
+     * Renders a message bubble in the chat window.
+     * ચેટ વિન્ડોમાં સંદેશ બબલ રેન્ડર કરે છે.
+     * @param {string} text - The message text (can include markdown).
+     * @param {string} role - 'user' or 'assistant'.
+     * @param {Array<{uri: string, title: string}>} sources - Array of source objects for grounding.
+     */
+    function renderMessage(text, role, sources = []) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${role}-message`;
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'message-content';
+
+        // Basic markdown to HTML conversion
+        const htmlText = text
+            .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>') 
+            .replace(/\*(.*?)\*/g, '<em>$1</em>') 
+            .replace(/^- (.*)/gm, '<li>$1</li>'); 
+
+        contentDiv.innerHTML = htmlText;
+
+        if (sources.length > 0) {
+            const citationContainer = document.createElement('div');
+            citationContainer.className = 'citation-container';
+            const title = document.createElement('div');
+            title.className = 'text-xs font-semibold text-gray-500 mb-1';
+            title.textContent = 'સ્રોતો:'; 
+            citationContainer.appendChild(title);
+
+            sources.forEach((source, index) => {
+                if (source.uri && source.title) {
+                    const link = document.createElement('a');
+                    link.className = 'citation-link';
+                    link.href = source.uri;
+                    link.target = '_blank';
+                    link.title = source.title;
+                    link.textContent = `${index + 1}. ${source.title}`;
+                    citationContainer.appendChild(link);
+                }
+            });
+            contentDiv.appendChild(citationContainer);
+        }
+
+        messageDiv.appendChild(contentDiv);
+        chatWindow.appendChild(messageDiv);
+        chatWindow.scrollTop = chatWindow.scrollHeight; // Scroll to bottom
+    }
+
+    /**
+     * Extracts text and citations from the Gemini API response.
+     * જેમિની API પ્રતિભાવમાંથી ટેક્સ્ટ અને સ્રોતો કાઢે છે.
+     * @param {object} result - The JSON response from the API.
+     * @returns {{text: string, sources: Array<{uri: string, title: string}>}}
+     */
+    function processGeminiResponse(result) {
+        const candidate = result.candidates?.[0];
+
+        let text = "માફ કરશો, AI તરફથી મને ખાલી અથવા ખોટો પ્રતિભાવ મળ્યો છે. (I apologize, but I received an empty or malformed response from the AI.)";
+        let sources = [];
+
+        if (candidate && candidate.content?.parts?.[0]?.text) {
+            text = candidate.content.parts[0].text;
+
+            const groundingMetadata = candidate.groundingMetadata;
+            if (groundingMetadata && groundingMetadata.groundingAttributions) {
+                sources = groundingMetadata.groundingAttributions
+                    .map(attribution => ({
+                        uri: attribution.web?.uri,
+                        title: attribution.web?.title,
+                    }))
+                    .filter(source => source.uri && source.title); // Ensure sources are valid
+            }
+        } else if (result.error?.message) {
+            text = `Error: ${result.error.message}`;
+        }
+
+        return { text, sources };
+    }
+
+    // --- Main Logic ---
+
+    /**
+     * Sends the user's prompt to the Gemini API and saves messages.
+     * જેમિની API પર યુઝરનો પ્રશ્ન મોકલે છે અને સંદેશાઓ સાચવે છે.
+     */
+    async function sendMessage() {
+        const userQuery = promptInput.value.trim();
+
+        if (userQuery === "") {
+            return;
+        }
+        
+        // Save user message (it will be rendered by the snapshot listener)
+        await saveMessage(userQuery, 'user');
+
+        // Clear input and disable UI
+        promptInput.value = '';
+        autoExpand(promptInput);
+        sendButton.disabled = true;
+        sendIcon.classList.add('hidden');
+        loadingSpinner.classList.remove('hidden');
+
+        try 
